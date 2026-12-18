@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Security hardening: no external loads; the only network call allowed is the FormSubmit endpoint. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src https://formsubmit.co; img-src data:; base-uri 'none'; form-action 'none'">
+<title>IT PMO – Project Board (Demo)</title>
+<style>
+/* ==========================================================================
+   1. DESIGN TOKENS — green palette, status colours, spacing, motion
+   ========================================================================== */
+:root {
+  --green-950: #04261a;
+  --green-900: #0a3d2b;
+  --green-800: #0f5a3c;
+  --green-700: #13744b;
+  --green-600: #1a9160;
+  --green-500: #22a870;
+  --green-300: #8fd9b6;
+  --green-200: #c3ecd7;
+  --green-100: #e2f6ec;
+  --green-50:  #f2faf6;
+
+  --ink:       #11271d;
+  --ink-soft:  #44594e;
+  --line:      #d2e3d9;
+  --surface:   #ffffff;
+  --page:      #edf5f0;
+
+  --red-600:   #c62828;
+  --red-100:   #fde8e8;
+  --amber-600: #d98200;
+  --amber-100: #fff1d6;
+  --blue-600:  #1d5fb8;
+  --blue-100:  #e3ecf9;
+  --grey-500:  #7a8599;
+  --grey-100:  #eceff4;
+
+  /* Status colours (always paired with text / glyph / pattern, never colour alone) */
+  --st-backlog:  #93a99d;
+  --st-progress: #22a870;
+  --st-blocked:  #c62828;
+  --st-done:     #0f5a3c;
+
+  --focus: #0a7a4c;
+
+  --s-1: 4px;  --s-2: 8px;  --s-3: 12px;  --s-4: 16px;  --s-5: 24px;  --s-6: 32px;
+  --radius: 12px;  --radius-sm: 6px;
+  --shadow: 0 1px 2px rgba(4, 38, 26, .10), 0 2px 8px rgba(4, 38, 26, .07);
+  --shadow-lift: 0 4px 10px rgba(4, 38, 26, .16), 0 12px 28px rgba(4, 38, 26, .14);
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --spring: cubic-bezier(.34, 1.4, .64, 1);
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --label-w: 260px;
+}
+
+/* ==========================================================================
+   2. BASE
+   ========================================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font); color: var(--ink); background: var(--page); line-height: 1.45; -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:active:not(:disabled) { transform: scale(.97); }          /* instant press feedback */
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.ico { width: 1.1em; height: 1.1em; flex: none; vertical-align: -.15em; }
+.empty { color: var(--ink-soft); font-size: .85rem; text-align: center; padding: var(--s-4) 0; margin: 0; }
+
+/* ==========================================================================
+   3. HEADER + SUMMARY STRIP
+   ========================================================================== */
+.app-header {
+  color: #fff; padding: var(--s-5) var(--s-5) var(--s-5);
+  background:
+    radial-gradient(900px 300px at 85% -40%, rgba(143, 217, 182, .35), transparent 70%),
+    radial-gradient(500px 260px at 5% 120%, rgba(34, 168, 112, .35), transparent 70%),
+    linear-gradient(135deg, var(--green-950), var(--green-800));
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-4) var(--s-5);
+}
+.app-header :focus-visible { outline-color: #fff; }
+.wordmark { display: flex; align-items: center; gap: var(--s-3); margin-right: auto; }
+.logo-mark { width: 40px; height: 40px; border-radius: 10px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.3); display: grid; place-items: center; }
+.logo-mark svg { width: 24px; height: 24px; }
+.wordmark strong { display: block; font-size: 1.45rem; letter-spacing: .1em; line-height: 1.1; }
+.wordmark span { font-size: .8rem; color: var(--green-200); }
+.summary { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0; padding: 0; list-style: none; }
+.summary li {
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.24);
+  border-radius: var(--radius); padding: var(--s-2) var(--s-3); text-align: center; min-width: 80px;
+  backdrop-filter: blur(6px);
+}
+.summary .num { display: block; font-size: 1.3rem; font-weight: 700; line-height: 1.15; }
+.summary .lbl { display: block; font-size: .68rem; text-transform: uppercase; letter-spacing: .06em; color: var(--green-100); }
+.summary li.is-overdue { background: rgba(198,40,40,.6); border-color: rgba(255,255,255,.45); }
+
+.btn { border: 1px solid transparent; border-radius: var(--radius); padding: var(--s-2) var(--s-4); font-weight: 600; display: inline-flex; align-items: center; gap: var(--s-2); transition: background .2s var(--ease), transform .12s var(--ease); }
+.btn-primary { background: #fff; color: var(--green-900); }
+.btn-primary:hover { background: var(--green-100); }
+.btn-solid { background: var(--green-700); color: #fff; }
+.btn-solid:hover { background: var(--green-800); }
+.btn-solid:disabled { background: var(--grey-500); cursor: progress; }
+.btn-ghost { background: transparent; border-color: var(--line); color: var(--ink); }
+.btn-ghost:hover { background: var(--green-50); }
+
+/* ==========================================================================
+   4. MAIN, NOTE, INSIGHT CARDS (visual charts)
+   ========================================================================== */
+main { padding: var(--s-4) var(--s-5) var(--s-6); max-width: 1600px; margin: 0 auto; }
+.demo-note { margin: 0 0 var(--s-4); font-size: .85rem; color: var(--ink-soft); background: var(--green-100); border-left: 4px solid var(--green-600); padding: var(--s-2) var(--s-3); border-radius: var(--radius-sm); }
+.insights { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-4); margin-bottom: var(--s-4); }
+.panel-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s-4); box-shadow: var(--shadow); }
+.panel-card h2 { margin: 0 0 var(--s-3); font-size: .78rem; text-transform: uppercase; letter-spacing: .07em; color: var(--ink-soft); }
+.donut-wrap { display: flex; align-items: center; gap: var(--s-4); }
+.donut { width: 112px; height: 112px; flex: none; }
+.donut circle { fill: none; stroke-width: 6; transition: stroke-dasharray .5s var(--ease); }
+.donut .track { stroke: var(--green-100); }
+.donut text { font-family: var(--font); fill: var(--ink); text-anchor: middle; }
+.donut .big { font-size: 9px; font-weight: 700; }
+.donut .small { font-size: 3.6px; fill: var(--ink-soft); }
+.legend { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); font-size: .82rem; }
+.legend li { display: flex; align-items: center; gap: var(--s-2); }
+.legend b { margin-left: auto; padding-left: var(--s-3); }
+.swatch { width: 12px; height: 12px; border-radius: 3px; flex: none; display: inline-block; }
+.st-stroke-backlog { stroke: var(--st-backlog); } .st-stroke-progress { stroke: var(--st-progress); }
+.st-stroke-blocked { stroke: var(--st-blocked); } .st-stroke-done { stroke: var(--st-done); }
+.st-bg-backlog { background: var(--st-backlog); } .st-bg-progress { background: var(--st-progress); }
+.st-bg-blocked { background: var(--st-blocked); } .st-bg-done { background: var(--st-done); }
+.ring-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--s-2); }
+.ring-card .donut circle.fill { stroke: var(--green-600); stroke-linecap: round; }
+.ring-caption { font-size: .85rem; color: var(--ink-soft); margin: 0; }
+.hbars { display: grid; gap: var(--s-3); }
+.hbar { display: grid; grid-template-columns: 74px 1fr 24px; align-items: center; gap: var(--s-2); font-size: .82rem; }
+.hbar .bar-track { background: var(--green-50); border-radius: 999px; height: 12px; overflow: hidden; }
+.hbar .bar-fill { height: 100%; border-radius: 999px; transition: width .5s var(--ease); }
+.hbar b { text-align: right; }
+.bar-Critical { background: var(--red-600); } .bar-High { background: var(--amber-600); }
+.bar-Medium { background: var(--blue-600); } .bar-Low { background: var(--grey-500); }
+.pbars { display: grid; gap: var(--s-2); }
+.pbar { display: grid; grid-template-columns: minmax(80px, 1.1fr) 2fr 20px; gap: var(--s-2); align-items: center; font-size: .78rem; }
+.pbar .pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pbar .stack { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: var(--green-50); gap: 2px; }
+.pbar .stack span { min-width: 4px; }
+.pbar b { text-align: right; }
+
+/* ==========================================================================
+   5. FILTER BAR + VIEW TABS
+   ========================================================================== */
+.filters { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: flex-end; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s-3) var(--s-4); margin-bottom: var(--s-4); box-shadow: var(--shadow); }
+.filters .field { display: flex; flex-direction: column; gap: var(--s-1); flex: 1 1 180px; }
+.filters label, .form-field label { font-size: .8rem; font-weight: 600; color: var(--ink-soft); }
+input[type="text"], input[type="date"], select, textarea { width: 100%; padding: var(--s-2) var(--s-3); border: 1px solid #a9c3b4; border-radius: var(--radius-sm); background: #fff; }
+textarea { resize: vertical; min-height: 84px; }
+[aria-invalid="true"] { border-color: var(--red-600); background: #fff8f8; }
+.tabs { display: inline-flex; gap: var(--s-1); background: var(--green-100); padding: var(--s-1); border-radius: var(--radius); margin-bottom: var(--s-4); }
+.tab { border: 0; background: transparent; padding: var(--s-2) var(--s-4); border-radius: calc(var(--radius) - 3px); font-weight: 600; color: var(--green-900); display: inline-flex; align-items: center; gap: var(--s-2); transition: background .2s var(--ease); }
+.tab[aria-selected="true"] { background: var(--green-700); color: #fff; box-shadow: var(--shadow); }
+.tab:not([aria-selected="true"]):hover { background: var(--green-200); }
+
+/* ==========================================================================
+   6. KANBAN BOARD
+   ========================================================================== */
+.board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-4); align-items: start; }
+.column { background: var(--green-50); border: 2px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; min-height: 220px; transition: border-color .2s var(--ease), background .2s var(--ease), transform .25s var(--spring); }
+.column.drop-target { border-color: var(--green-600); border-style: dashed; background: var(--green-100); transform: scale(1.012); }
+.column-header { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--line); border-top: 5px solid var(--st-backlog); border-radius: var(--radius) var(--radius) 0 0; background: var(--surface); }
+.column[data-status="In Progress"] .column-header { border-top-color: var(--st-progress); }
+.column[data-status="Blocked"] .column-header { border-top-color: var(--st-blocked); }
+.column[data-status="Done"] .column-header { border-top-color: var(--st-done); }
+.column-header h2 { margin: 0; font-size: 1rem; display: flex; gap: var(--s-2); align-items: flex-start; }
+.column-header h2 .ico { margin-top: 3px; color: var(--green-700); }
+.column[data-status="Blocked"] h2 .ico { color: var(--red-600); }
+.column-header small { display: block; font-weight: 400; color: var(--ink-soft); font-size: .72rem; }
+.count-badge { background: var(--green-800); color: #fff; font-size: .8rem; font-weight: 700; min-width: 28px; text-align: center; padding: 2px var(--s-2); border-radius: 999px; }
+.column-body { padding: var(--s-3); display: flex; flex-direction: column; gap: var(--s-3); flex: 1; }
+
+.card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); border-left: 6px solid var(--grey-500); padding: var(--s-3); cursor: grab; position: relative; transition: box-shadow .25s var(--ease), transform .25s var(--spring); }
+.card:hover { box-shadow: var(--shadow-lift); transform: translateY(-2px); }
+.card.dragging { opacity: .5; transform: scale(1.03) rotate(1.5deg); box-shadow: var(--shadow-lift); }
+.card[data-priority="Critical"] { border-left-color: var(--red-600); }
+.card[data-priority="High"]     { border-left-color: var(--amber-600); }
+.card[data-priority="Medium"]   { border-left-color: var(--blue-600); }
+.card[data-priority="Low"]      { border-left-color: var(--grey-500); }
+.card-top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.card-id { font-size: .72rem; font-weight: 700; color: var(--green-700); letter-spacing: .03em; }
+.card-title { margin: var(--s-1) 0 var(--s-2); font-size: .95rem; line-height: 1.3; overflow-wrap: anywhere; }
+.card-desc { margin: 0 0 var(--s-2); font-size: .8rem; color: var(--ink-soft); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card-meta { margin: 0; font-size: .78rem; color: var(--ink-soft); display: grid; gap: var(--s-1); }
+.card-meta .row { display: flex; align-items: center; gap: var(--s-2); flex-wrap: wrap; }
+.card-meta b { color: var(--ink); font-weight: 600; }
+.card-tags { display: flex; flex-wrap: wrap; gap: var(--s-1); margin: var(--s-2) 0; }
+.pill, .tag, .badge-overdue { display: inline-block; font-size: .7rem; font-weight: 700; padding: 1px var(--s-2); border-radius: 999px; white-space: nowrap; }
+.pill-Critical { background: var(--red-100);   color: #8f1b1b; border: 1px solid var(--red-600); }
+.pill-High     { background: var(--amber-100); color: #7a4800; border: 1px solid var(--amber-600); }
+.pill-Medium   { background: var(--blue-100);  color: #123f7d; border: 1px solid var(--blue-600); }
+.pill-Low      { background: var(--grey-100);  color: #3d4657; border: 1px solid var(--grey-500); }
+.tag { background: var(--green-50); color: var(--green-800); border: 1px solid var(--green-300); border-radius: var(--radius-sm); font-weight: 600; }
+.badge-overdue { background: var(--red-100); color: var(--red-600); border: 1px solid #f0b4b4; }
+.avatar { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: .62rem; font-weight: 700; color: #fff; flex: none; }
+.av-0 { background: #13744b; } .av-1 { background: #0f6b7a; } .av-2 { background: #5b7a13; } .av-3 { background: #6a4c93; } .av-4 { background: #a35a13; }
+.card-actions { display: flex; align-items: center; gap: var(--s-2); margin-top: var(--s-2); flex-wrap: wrap; }
+.mini-btn { background: var(--green-50); border: 1px solid var(--green-300); color: var(--green-800); border-radius: var(--radius-sm); padding: 2px var(--s-2); font-size: .75rem; font-weight: 600; display: inline-flex; align-items: center; gap: var(--s-1); transition: background .2s var(--ease); }
+.mini-btn:hover { background: var(--green-100); }
+.mini-btn.danger { background: var(--red-600); border-color: var(--red-600); color: #fff; }
+.icon-btn { border: 0; background: transparent; color: var(--ink-soft); width: 28px; height: 28px; border-radius: var(--radius-sm); display: inline-grid; place-items: center; }
+.icon-btn:hover { background: var(--red-100); color: var(--red-600); }
+.move-menu, .confirm-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); margin-top: var(--s-2); padding: var(--s-2); background: var(--green-50); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: .78rem; }
+.confirm-row { background: var(--red-100); border-color: #f0b4b4; color: #8f1b1b; font-weight: 600; }
+
+/* ==========================================================================
+   7. GANTT / TIMELINE
+   ========================================================================== */
+.gantt-card { padding: 0; overflow: hidden; }
+.gantt-legend { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--line); font-size: .78rem; color: var(--ink-soft); align-items: center; }
+.gantt-legend span { display: inline-flex; align-items: center; gap: var(--s-2); }
+.gantt-scroll { overflow-x: auto; }
+.gantt-inner { min-width: 980px; position: relative; }
+.ghead, .grow, .ggroup { display: grid; grid-template-columns: var(--label-w) 1fr; }
+.ghead { background: var(--green-50); border-bottom: 1px solid var(--line); position: sticky; top: 0; }
+.ghead .gspacer, .glabel, .ggroup .gname { position: sticky; left: 0; z-index: 3; background: inherit; }
+.ghead .gspacer { background: var(--green-50); }
+.gscale { position: relative; height: 52px; }
+.gmonth, .gweek { position: absolute; white-space: nowrap; }
+.gmonth { top: 6px; font-size: .78rem; font-weight: 700; color: var(--green-800); padding-left: 6px; }
+.gweek { top: 30px; font-size: .7rem; color: var(--ink-soft); padding-left: 4px; border-left: 1px solid var(--line); height: 22px; }
+.gtodayflag { position: absolute; top: 4px; transform: translateX(-50%); background: var(--red-600); color: #fff; font-size: .65rem; font-weight: 700; padding: 1px 6px; border-radius: 999px; }
+.gbody { position: relative; list-style: none; margin: 0; padding: 0; }
+.ggroup { background: var(--green-100); border-bottom: 1px solid var(--line); font-weight: 700; font-size: .82rem; color: var(--green-900); }
+.ggroup .gname { padding: var(--s-2) var(--s-3); background: var(--green-100); display: flex; gap: var(--s-2); align-items: center; }
+.ggroup .gname small { font-weight: 500; color: var(--ink-soft); }
+.grow { border-bottom: 1px solid var(--line); background: var(--surface); }
+.grow:hover { background: var(--green-50); }
+.glabel { padding: var(--s-2) var(--s-3); background: var(--surface); min-width: 0; border-right: 1px solid var(--line); }
+.grow:hover .glabel { background: var(--green-50); }
+.glabel .gid { font-size: .68rem; font-weight: 700; color: var(--green-700); display: flex; gap: var(--s-2); align-items: center; }
+.glabel .gtitle { font-size: .82rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.glabel .gwho { font-size: .72rem; color: var(--ink-soft); }
+.gtrack { position: relative; min-height: 52px; background-image: linear-gradient(to right, var(--line) 1px, transparent 1px); background-size: calc(100% / var(--weeks)) 100%; }
+.gtrack-group { min-height: 30px; }
+.gbar { position: absolute; top: 12px; height: 28px; border-radius: 8px; color: #fff; font-size: .72rem; font-weight: 700; display: flex; align-items: center; padding: 0 var(--s-2); overflow: hidden; white-space: nowrap; box-shadow: var(--shadow); transform-origin: left center; animation: grow-in .5s var(--ease) both; }
+.gbar.gb-backlog { background: var(--green-100); color: var(--green-900); border: 2px dashed var(--st-backlog); }
+.gbar.gb-progress { background: repeating-linear-gradient(135deg, var(--green-600) 0 10px, var(--green-500) 10px 20px); }
+.gbar.gb-blocked { background: repeating-linear-gradient(45deg, var(--red-600) 0 8px, #9e1f1f 8px 16px); }
+.gbar.gb-done { background: var(--green-800); }
+.gbar.is-overdue { outline: 3px solid var(--red-600); outline-offset: 1px; }
+.gsummary { position: absolute; top: 11px; height: 8px; border-radius: 999px; background: var(--green-600); opacity: .55; }
+.gtoday-layer { position: absolute; top: 0; bottom: 0; left: var(--label-w); right: 0; pointer-events: none; z-index: 2; }
+.gtoday { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--red-600); opacity: .75; }
+
+/* ==========================================================================
+   8. ADD-TASK DIALOG + FORM
+   ========================================================================== */
+dialog { border: 0; border-radius: var(--radius); padding: 0; width: min(640px, calc(100vw - 2 * var(--s-4))); max-height: calc(100vh - 2 * var(--s-4)); box-shadow: 0 16px 56px rgba(4, 38, 26, .5); color: var(--ink); }
+dialog::backdrop { background: rgba(4, 38, 26, .55); backdrop-filter: blur(3px); }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; background: linear-gradient(135deg, var(--green-900), var(--green-700)); color: #fff; padding: var(--s-3) var(--s-4); }
+.dialog-head h2 { margin: 0; font-size: 1.1rem; }
+.dialog-head .icon-btn { color: #fff; }
+.dialog-head .icon-btn:hover { background: rgba(255,255,255,.2); color: #fff; }
+.dialog-head :focus-visible { outline-color: #fff; }
+form.task-form { padding: var(--s-4); display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3) var(--s-4); }
+.form-field { display: flex; flex-direction: column; gap: var(--s-1); }
+.form-field.full { grid-column: 1 / -1; }
+.req { color: var(--red-600); }
+.hint { font-size: .72rem; color: var(--ink-soft); }
+.hint.right { text-align: right; }
+.error { margin: 0; font-size: .78rem; color: var(--red-600); font-weight: 600; }
+.error:empty { display: none; }
+.form-actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: var(--s-2); margin-top: var(--s-2); }
+
+/* ==========================================================================
+   9. TOASTS
+   ========================================================================== */
+.toast-region { position: fixed; right: var(--s-4); bottom: var(--s-4); z-index: 50; display: flex; flex-direction: column; gap: var(--s-2); max-width: min(380px, calc(100vw - 2 * var(--s-4))); }
+.toast { background: var(--green-900); color: #fff; padding: var(--s-3) var(--s-4); border-radius: var(--radius); box-shadow: var(--shadow-lift); font-size: .9rem; border-left: 6px solid var(--green-300); animation: toast-in .45s var(--spring) both; }
+.toast.success { border-left-color: #4be08f; }
+.toast.warning { background: #5c3b00; border-left-color: #ffb938; }
+
+/* ==========================================================================
+   10. MOTION + RESPONSIVE
+   ========================================================================== */
+@keyframes grow-in { from { transform: scaleX(.2); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes toast-in { from { transform: translateY(16px) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none; transition: none; }
+  .card:hover { transform: none; }
+}
+@media (max-width: 1100px) {
+  .insights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1100px) and (min-width: 768px) {
+  .board { gap: var(--s-2); }
+  .column-body { padding: var(--s-2); }
+}
+@media (max-width: 767px) {
+  .board { display: flex; flex-direction: column; }
+  .column { width: 100%; min-height: 120px; }
+  main, .app-header { padding-left: var(--s-4); padding-right: var(--s-4); }
+  form.task-form { grid-template-columns: 1fr; }
+  .insights { grid-template-columns: 1fr; }
+  :root { --label-w: 180px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ======================= HEADER + LIVE SUMMARY ======================= -->
+<header class="app-header">
+  <div class="wordmark">
+    <span class="logo-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h8M8 12h10M6 18h9"/></svg>
+    </span>
+    <div><strong>IT PMO</strong><span>Project Board · internal demo</span></div>
+  </div>
+  <ul class="summary" id="summary" aria-label="Board summary"></ul>
+  <button type="button" class="btn btn-primary" id="open-add">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    Add Task
+  </button>
+</header>
+
+<main>
+  <p class="demo-note" role="note">
+    Demo data only — nothing is saved. The board lives in memory, so refreshing the page resets it to the seeded tasks.
+  </p>
+
+  <!-- ======================= INSIGHT CHARTS (inline SVG / CSS) ======================= -->
+  <section class="insights" aria-label="Portfolio insights" id="insights"></section>
+
+  <!-- ======================= FILTER BAR ======================= -->
+  <section aria-label="Filters">
+    <form class="filters" id="filter-form" onsubmit="return false">
+      <div class="field">
+        <label for="f-project">Project / Workstream</label>
+        <select id="f-project"></select>
+      </div>
+      <div class="field">
+        <label for="f-assignee">Assignee contains</label>
+        <input type="text" id="f-assignee" placeholder="e.g. Priya" autocomplete="off">
+      </div>
+      <div class="field">
+        <label for="f-priority">Priority</label>
+        <select id="f-priority"></select>
+      </div>
+      <button type="button" class="btn btn-ghost" id="f-clear">Clear filters</button>
+    </form>
+  </section>
+
+  <!-- ======================= VIEW TABS ======================= -->
+  <div class="tabs" role="tablist" aria-label="Board views">
+    <button type="button" class="tab" role="tab" id="tab-board" aria-controls="panel-board" data-view="board">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 4h5v16H4zM10 4h4v10h-4zM15 4h5v7h-5z"/></svg>
+      Kanban Board
+    </button>
+    <button type="button" class="tab" role="tab" id="tab-gantt" aria-controls="panel-gantt" data-view="gantt">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h8M8 12h10M6 18h9"/></svg>
+      Timeline (Gantt)
+    </button>
+  </div>
+
+  <!-- ======================= KANBAN BOARD ======================= -->
+  <section id="panel-board" role="tabpanel" aria-labelledby="tab-board">
+    <div class="board" id="board">
+      <section class="column" data-status="Backlog" aria-labelledby="h-Backlog">
+        <div class="column-header">
+          <h2 id="h-Backlog">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 13l2-8h12l2 8M4 13v6h16v-6M4 13h5l1 2h4l1-2h5"/></svg>
+            <span>Backlog<small>Logged, not yet scheduled</small></span>
+          </h2>
+          <span class="count-badge" data-count="Backlog" aria-label="Backlog task count">0</span>
+        </div>
+        <div class="column-body" data-body="Backlog"></div>
+      </section>
+      <section class="column" data-status="In Progress" aria-labelledby="h-InProgress">
+        <div class="column-header">
+          <h2 id="h-InProgress">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 5l11 7-11 7z"/></svg>
+            <span>In Progress<small>Actively being worked</small></span>
+          </h2>
+          <span class="count-badge" data-count="In Progress" aria-label="In Progress task count">0</span>
+        </div>
+        <div class="column-body" data-body="In Progress"></div>
+      </section>
+      <section class="column" data-status="Blocked" aria-labelledby="h-Blocked">
+        <div class="column-header">
+          <h2 id="h-Blocked">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM5.6 5.6l12.8 12.8"/></svg>
+            <span>Blocked<small>Waiting on dependency, vendor or approval</small></span>
+          </h2>
+          <span class="count-badge" data-count="Blocked" aria-label="Blocked task count">0</span>
+        </div>
+        <div class="column-body" data-body="Blocked"></div>
+      </section>
+      <section class="column" data-status="Done" aria-labelledby="h-Done">
+        <div class="column-header">
+          <h2 id="h-Done">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12l3 3 5-6"/></svg>
+            <span>Done<small>Completed / closed</small></span>
+          </h2>
+          <span class="count-badge" data-count="Done" aria-label="Done task count">0</span>
+        </div>
+        <div class="column-body" data-body="Done"></div>
+      </section>
+    </div>
+  </section>
+
+  <!-- ======================= GANTT TIMELINE ======================= -->
+  <section id="panel-gantt" role="tabpanel" aria-labelledby="tab-gantt" hidden>
+    <div class="panel-card gantt-card">
+      <div class="gantt-legend" aria-label="Timeline legend">
+        <span><i class="swatch" style="background:var(--green-100);border:2px dashed var(--st-backlog)"></i>○ Backlog</span>
+        <span><i class="swatch" style="background:repeating-linear-gradient(135deg,var(--green-600) 0 4px,var(--green-500) 4px 8px)"></i>▶ In Progress</span>
+        <span><i class="swatch" style="background:repeating-linear-gradient(45deg,var(--red-600) 0 3px,#9e1f1f 3px 6px)"></i>■ Blocked</span>
+        <span><i class="swatch" style="background:var(--green-800)"></i>✓ Done</span>
+        <span><i class="swatch" style="background:var(--red-600);width:3px;height:12px"></i>Today</span>
+        <span>Red outline = overdue · Scroll sideways on small screens</span>
+      </div>
+      <div class="gantt-scroll" id="gantt" tabindex="0" aria-label="Gantt chart, scrollable"></div>
+    </div>
+  </section>
+</main>
+
+<!-- ======================= ADD TASK DIALOG ======================= -->
+<dialog id="add-dialog" aria-labelledby="add-title">
+  <div class="dialog-head">
+    <h2 id="add-title">Add Task</h2>
+    <button type="button" class="icon-btn" id="close-add" aria-label="Close add task dialog">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <form class="task-form" id="task-form" novalidate>
+    <div class="form-field full">
+      <label for="t-title">Task Title <span class="req" aria-hidden="true">*</span></label>
+      <input type="text" id="t-title" name="title" maxlength="80" autocomplete="off" aria-describedby="err-title">
+      <p class="error" id="err-title"></p>
+    </div>
+    <div class="form-field full">
+      <label for="t-desc">Description</label>
+      <textarea id="t-desc" name="description" maxlength="500" aria-describedby="err-desc hint-desc"></textarea>
+      <span class="hint right" id="hint-desc">0 / 500</span>
+      <p class="error" id="err-desc"></p>
+    </div>
+    <div class="form-field">
+      <label for="t-project">Project / Workstream</label>
+      <select id="t-project" name="project" aria-describedby="err-project"></select>
+      <p class="error" id="err-project"></p>
+    </div>
+    <div class="form-field">
+      <label for="t-category">Category</label>
+      <select id="t-category" name="category" aria-describedby="err-category"></select>
+      <p class="error" id="err-category"></p>
+    </div>
+    <div class="form-field">
+      <label for="t-assignee">Assignee <span class="req" aria-hidden="true">*</span></label>
+      <input type="text" id="t-assignee" name="assignee" maxlength="60" autocomplete="off" aria-describedby="err-assignee">
+      <p class="error" id="err-assignee"></p>
+    </div>
+    <div class="form-field">
+      <label for="t-priority">Priority</label>
+      <select id="t-priority" name="priority" aria-describedby="err-priority"></select>
+      <p class="error" id="err-priority"></p>
+    </div>
+    <div class="form-field">
+      <label for="t-start">Start Date</label>
+      <input type="date" id="t-start" name="startDate" aria-describedby="hint-start err-start">
+      <span class="hint" id="hint-start">Optional — defaults to today (used by the Gantt view)</span>
+      <p class="error" id="err-start"></p>
+    </div>
+    <div class="form-field">
+      <label for="t-due">Due Date <span class="req" aria-hidden="true">*</span></label>
+      <input type="date" id="t-due" name="dueDate" aria-describedby="err-due">
+      <p class="error" id="err-due"></p>
+    </div>
+    <div class="form-field">
+      <label for="t-status">Status</label>
+      <select id="t-status" name="status" aria-describedby="err-status"></select>
+      <p class="error" id="err-status"></p>
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn btn-ghost" id="cancel-add">Cancel</button>
+      <button type="submit" class="btn btn-solid" id="submit-btn">Add Task</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Toast region: aria-live so screen readers announce messages politely -->
+<div class="toast-region" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+<!--
+  FORMSUBMIT ACTIVATION (one-time): the very first submission to a new address makes
+  formsubmit.co send a confirmation email to that address. Submissions are only
+  delivered after the activation link in that email has been clicked. Until then
+  the board still works; the notification just won't arrive.
+  NOTE: the Content-Security-Policy in <head> only allows connect-src https://formsubmit.co.
+-->
+<script>
+"use strict";
+
+/* ==========================================================================
+   CONFIG — change the notification address HERE (and only here).
+   This is the only place the email address appears, and it is only ever sent
+   to this FormSubmit endpoint.
+   ========================================================================== */
+const FORMSUBMIT_ENDPOINT = "https://formsubmit.co/ajax/YOUR_EMAIL@example.com";
+const FORMSUBMIT_TIMEOUT_MS = 12000;
+
+/* ==========================================================================
+   CONSTANTS — fixed vocabularies
+   ========================================================================== */
+const STATUSES   = ["Backlog", "In Progress", "Blocked", "Done"];
+const PRIORITIES = ["Critical", "High", "Medium", "Low"];
+const PROJECTS   = ["Core Banking Upgrade", "Digital Channels", "Cybersecurity Uplift",
+                    "Data & Analytics", "Infrastructure & Cloud", "Vendor Management"];
+const CATEGORIES = ["Application Development", "Infrastructure", "Cybersecurity",
+                    "Data", "Compliance", "Vendor"];
+const STATUS_KEY = { "Backlog": "backlog", "In Progress": "progress", "Blocked": "blocked", "Done": "done" };
+const STATUS_GLYPH = { "Backlog": "○", "In Progress": "▶", "Blocked": "■", "Done": "✓" };
+const PRIORITY_GLYPH = { Critical: "▲▲", High: "▲", Medium: "●", Low: "▼" };
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const DAY_MS = 86400000;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/* Inline SVG icons (no external files) */
+const ICONS = {
+  calendar: "M7 3v3M17 3v3M4 8h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z",
+  folder: "M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7z",
+  chevron: "M9 6l6 6-6 6",
+  x: "M6 6l12 12M18 6L6 18",
+  alert: "M12 4l9 16H3L12 4zM12 10v4M12 17.5v.01"
+};
+function icon(name) {
+  return `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONS[name]}"/></svg>`;
+}
+
+/* ==========================================================================
+   STATE — single source of truth (in memory only; no storage APIs used)
+   ========================================================================== */
+const state = {
+  tasks: [],
+  filters: { project: "", assignee: "", priority: "" },
+  ui: { view: "board", moveOpenId: null, deleteConfirmId: null, focusSel: null },
+  nextId: 1
+};
+
+/* ==========================================================================
+   HELPERS — escaping, dates, DOM lookup
+   ========================================================================== */
+const $ = (sel, root = document) => root.querySelector(sel);
+
+/** Escape every user-supplied string before it goes into an HTML template. */
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function dateOffset(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function todayStr() { return dateOffset(0); }
+function formatDate(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+}
+function toUtc(iso) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return Date.UTC(y, m - 1, d);
+}
+function isOverdue(task) { return task.status !== "Done" && task.dueDate < todayStr(); }
+function formatTaskId(n) { return "UOB-ITPM-" + String(n).padStart(4, "0"); }
+function initials(name) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] || "?") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+}
+function avatarClass(name) {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 5;
+  return "av-" + h;
+}
+
+/* ==========================================================================
+   SEED DATA — 8 demo tasks; dates relative to today so Overdue/Gantt look live
+   ========================================================================== */
+function seedTasks() {
+  const seeds = [
+    ["Migrate FX pricing service to AWS", "Lift-and-shift the pricing engine and cut over market-data feeds.", "Infrastructure & Cloud", "Infrastructure", "Priya Nair", "High", "In Progress", -14, 21],
+    ["Patch CVE-2025-XXXX on branch teller VDI", "Roll out vendor patch to all branch teller virtual desktops.", "Cybersecurity Uplift", "Cybersecurity", "Marcus Tan", "Critical", "In Progress", -10, -2],
+    ["UAT sign-off for mobile onboarding release 4.2", "Awaiting business sign-off after defect triage.", "Digital Channels", "Application Development", "Aisha Rahman", "High", "Blocked", -7, 5],
+    ["Renew core middleware vendor support contract", "Negotiate 3-year renewal and SLA uplift.", "Vendor Management", "Vendor", "Daniel Lim", "Medium", "Backlog", 7, 30],
+    ["Build customer 360 data mart", "Consolidate CRM, cards and deposits into a governed mart.", "Data & Analytics", "Data", "Mei Ling Chen", "Medium", "Backlog", 14, 45],
+    ["Complete quarterly access recertification", "Blocked on two business owners' approvals.", "Cybersecurity Uplift", "Compliance", "Ravi Kumar", "Medium", "Blocked", -20, -4],
+    ["Core banking upgrade: SIT cycle 2 regression", "Regression suite executed and signed off.", "Core Banking Upgrade", "Application Development", "Sofia Alvarez", "High", "Done", -30, -3],
+    ["Decommission legacy ATM switch servers", "", "Infrastructure & Cloud", "Infrastructure", "Jonathan Ong", "Low", "Backlog", 20, 60]
+  ];
+  return seeds.map(([title, description, project, category, assignee, priority, status, start, due]) => ({
+    id: formatTaskId(state.nextId++),
+    title, description, project, category, assignee, priority, status,
+    startDate: dateOffset(start), dueDate: dateOffset(due)
+  }));
+}
+
+/* ==========================================================================
+   FILTERING — pure client-side over the in-memory array
+   ========================================================================== */
+function applyFilters(tasks) {
+  const { project, assignee, priority } = state.filters;
+  const needle = assignee.trim().toLowerCase();
+  return tasks.filter(t =>
+    (!project  || t.project === project) &&
+    (!priority || t.priority === priority) &&
+    (!needle   || t.assignee.toLowerCase().includes(needle))
+  );
+}
+
+/* ==========================================================================
+   RENDERING — Kanban cards
+   ========================================================================== */
+function renderCard(task) {
+  const open = state.ui.moveOpenId === task.id;
+  const confirming = state.ui.deleteConfirmId === task.id;
+  const overdue = isOverdue(task);
+  const id = escapeHtml(task.id);
+
+  const moveMenu = open ? `
+    <div class="move-menu" role="group" aria-label="Move ${id} to column">
+      ${STATUSES.filter(s => s !== task.status).map(s =>
+        `<button type="button" class="mini-btn" data-action="move-to" data-status="${escapeHtml(s)}">${STATUS_GLYPH[s]} ${escapeHtml(s)}</button>`
+      ).join("")}
+      <button type="button" class="mini-btn" data-action="move-cancel">Cancel</button>
+    </div>` : "";
+
+  const confirmRow = confirming ? `
+    <div class="confirm-row" role="group" aria-label="Confirm delete ${id}">
+      <span>Delete?</span>
+      <button type="button" class="mini-btn danger" data-action="delete-yes">Yes</button>
+      <button type="button" class="mini-btn" data-action="delete-no">No</button>
+    </div>` : "";
+
+  return `
+  <article class="card" draggable="true" data-id="${id}" data-priority="${escapeHtml(task.priority)}">
+    <div class="card-top">
+      <span class="card-id">${id}</span>
+      <button type="button" class="icon-btn" data-action="delete-ask" aria-label="Delete task ${id}">${icon("x")}</button>
+    </div>
+    <h3 class="card-title">${escapeHtml(task.title)}</h3>
+    ${task.description ? `<p class="card-desc">${escapeHtml(task.description)}</p>` : ""}
+    <div class="card-tags">
+      <span class="pill pill-${escapeHtml(task.priority)}"><span aria-hidden="true">${PRIORITY_GLYPH[task.priority] || ""}</span> ${escapeHtml(task.priority)}</span>
+      <span class="tag">${escapeHtml(task.category)}</span>
+    </div>
+    <div class="card-meta">
+      <span class="row">${icon("folder")}<span><b>Project:</b> ${escapeHtml(task.project)}</span></span>
+      <span class="row"><span class="avatar ${avatarClass(task.assignee)}" aria-hidden="true">${escapeHtml(initials(task.assignee))}</span><span><b>Assignee:</b> ${escapeHtml(task.assignee)}</span></span>
+      <span class="row">${icon("calendar")}<span><b>Due:</b> ${escapeHtml(formatDate(task.dueDate))}</span>${overdue ? `<span class="badge-overdue">${icon("alert")} Overdue</span>` : ""}</span>
+    </div>
+    <div class="card-actions">
+      <button type="button" class="mini-btn" data-action="move-toggle" aria-expanded="${open}" aria-label="Move ${id} to another column">Move ${icon("chevron")}</button>
+    </div>
+    ${moveMenu}${confirmRow}
+  </article>`;
+}
+
+/* ==========================================================================
+   RENDERING — header summary strip
+   ========================================================================== */
+function renderSummary() {
+  const all = state.tasks;
+  const items = [
+    ["Total", all.length, ""],
+    ...STATUSES.map(s => [s, all.filter(t => t.status === s).length, ""]),
+    ["Overdue", all.filter(isOverdue).length, "is-overdue"]
+  ];
+  $("#summary").innerHTML = items.map(([label, n, cls]) =>
+    `<li class="${cls}"><span class="num">${n}</span><span class="lbl">${escapeHtml(label)}</span></li>`
+  ).join("");
+}
+
+/* ==========================================================================
+   RENDERING — insight charts (donut, progress ring, priority bars, projects)
+   ========================================================================== */
+function renderInsights() {
+  const all = state.tasks;
+  const total = all.length;
+  const counts = Object.fromEntries(STATUSES.map(s => [s, all.filter(t => t.status === s).length]));
+
+  // Donut: status mix (circumference normalised to 100)
+  let offset = 25;
+  const segs = STATUSES.filter(s => counts[s] > 0).map(s => {
+    const pct = counts[s] / total * 100;
+    const el = `<circle class="st-stroke-${STATUS_KEY[s]}" cx="21" cy="21" r="15.915" stroke-dasharray="${pct.toFixed(2)} ${(100 - pct).toFixed(2)}" stroke-dashoffset="${offset.toFixed(2)}"/>`;
+    offset -= pct;
+    return el;
+  }).join("");
+  const donut = `
+    <div class="donut-wrap">
+      <svg class="donut" viewBox="0 0 42 42" role="img" aria-label="Status mix: ${STATUSES.map(s => `${counts[s]} ${s}`).join(", ")}">
+        <circle class="track" cx="21" cy="21" r="15.915"/>${segs}
+        <text class="big" x="21" y="23">${total}</text><text class="small" x="21" y="28">tasks</text>
+      </svg>
+      <ul class="legend">${STATUSES.map(s => `<li><i class="swatch st-bg-${STATUS_KEY[s]}"></i>${STATUS_GLYPH[s]} ${escapeHtml(s)}<b>${counts[s]}</b></li>`).join("")}</ul>
+    </div>`;
+
+  // Progress ring: % done
+  const donePct = total ? Math.round(counts.Done / total * 100) : 0;
+  const overdue = all.filter(isOverdue).length;
+  const ring = `
+    <div class="ring-card">
+      <svg class="donut" viewBox="0 0 42 42" role="img" aria-label="${donePct} percent of tasks done">
+        <circle class="track" cx="21" cy="21" r="15.915"/>
+        <circle class="fill" cx="21" cy="21" r="15.915" stroke-dasharray="${donePct} ${100 - donePct}" stroke-dashoffset="25"/>
+        <text class="big" x="21" y="23.5">${donePct}%</text>
+      </svg>
+      <p class="ring-caption"><b>${counts.Done}</b> of ${total} done · <b>${overdue}</b> overdue</p>
+    </div>`;
+
+  // Priority bars
+  const maxP = Math.max(1, ...PRIORITIES.map(p => all.filter(t => t.priority === p).length));
+  const prio = `<div class="hbars">${PRIORITIES.map(p => {
+    const n = all.filter(t => t.priority === p).length;
+    return `<div class="hbar"><span>${PRIORITY_GLYPH[p]} ${escapeHtml(p)}</span><div class="bar-track"><div class="bar-fill bar-${p}" style="width:${(n / maxP * 100).toFixed(1)}%"></div></div><b>${n}</b></div>`;
+  }).join("")}</div>`;
+
+  // Projects stacked by status
+  const perProject = PROJECTS.map(p => ({ p, list: all.filter(t => t.project === p) }));
+  const maxProj = Math.max(1, ...perProject.map(x => x.list.length));
+  const proj = `<div class="pbars">${perProject.map(({ p, list }) => {
+    const parts = STATUSES.filter(s => list.some(t => t.status === s)).map(s => {
+      const n = list.filter(t => t.status === s).length;
+      return `<span class="st-bg-${STATUS_KEY[s]}" style="flex:${n}" title="${n} ${escapeHtml(s)}"></span>`;
+    }).join("");
+    const summary = STATUSES.map(s => `${list.filter(t => t.status === s).length} ${s}`).join(", ");
+    return `<div class="pbar"><span class="pname" title="${escapeHtml(p)}">${escapeHtml(p)}</span><div class="stack" role="img" aria-label="${escapeHtml(p)}: ${summary}" style="width:${Math.max(8, list.length / maxProj * 100).toFixed(1)}%">${parts}</div><b>${list.length}</b></div>`;
+  }).join("")}</div>`;
+
+  $("#insights").innerHTML = `
+    <section class="panel-card"><h2>Status mix</h2>${donut}</section>
+    <section class="panel-card"><h2>Delivery progress</h2>${ring}</section>
+    <section class="panel-card"><h2>Priority</h2>${prio}</section>
+    <section class="panel-card"><h2>Workload by project</h2>${proj}</section>`;
+}
+
+/* ==========================================================================
+   RENDERING — Gantt timeline (CSS grid + percentage-positioned bars)
+   ========================================================================== */
+function renderGantt() {
+  const host = $("#gantt");
+  const tasks = applyFilters(state.tasks);
+  if (!tasks.length) { host.innerHTML = `<p class="empty">No tasks match the current filters.</p>`; return; }
+
+  const today = toUtc(todayStr());
+  let min = Math.min(today, ...tasks.map(t => toUtc(t.startDate)));
+  let max = Math.max(today, ...tasks.map(t => toUtc(t.dueDate)));
+  min -= ((new Date(min).getUTCDay() + 6) % 7) * DAY_MS;                 // back to Monday
+  max += 3 * DAY_MS;
+  max += (6 - ((new Date(max).getUTCDay() + 6) % 7)) * DAY_MS;           // forward to Sunday
+  const days = (max - min) / DAY_MS + 1;
+  const weeks = days / 7;
+  const pct = n => (n / days * 100).toFixed(3);
+
+  // Month + week header labels
+  let weekLabels = "", monthLabels = "", lastMonth = -1;
+  for (let i = 0; i < weeks; i++) {
+    const d = new Date(min + i * 7 * DAY_MS);
+    const left = pct(i * 7);
+    weekLabels += `<span class="gweek" style="left:${left}%">${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}</span>`;
+    if (d.getUTCMonth() !== lastMonth) {
+      monthLabels += `<span class="gmonth" style="left:${left}%">${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}</span>`;
+      lastMonth = d.getUTCMonth();
+    }
+  }
+  const todayLeft = ((today - min) / DAY_MS + 0.5) / days * 100;
+
+  // Rows grouped by project
+  let rows = "";
+  PROJECTS.forEach(project => {
+    const list = tasks.filter(t => t.project === project).sort((a, b) => a.startDate.localeCompare(b.startDate));
+    if (!list.length) return;
+    const gs = Math.min(...list.map(t => toUtc(t.startDate)));
+    const ge = Math.max(...list.map(t => toUtc(t.dueDate)));
+    const gLeft = pct((gs - min) / DAY_MS), gWidth = pct((ge - gs) / DAY_MS + 1);
+    rows += `<li class="ggroup"><div class="gname">${icon("folder")}${escapeHtml(project)} <small>${list.length} task${list.length > 1 ? "s" : ""}</small></div>
+      <div class="gtrack gtrack-group" style="--weeks:${weeks}"><div class="gsummary" style="left:${gLeft}%;width:${gWidth}%"></div></div></li>`;
+    list.forEach(t => {
+      const s = (toUtc(t.startDate) - min) / DAY_MS;
+      const e = Math.max(s, (toUtc(t.dueDate) - min) / DAY_MS);
+      const od = isOverdue(t);
+      const label = `${t.title}: ${t.status}, ${formatDate(t.startDate)} to ${formatDate(t.dueDate)}${od ? ", overdue" : ""}`;
+      rows += `<li class="grow">
+        <div class="glabel"><div class="gid">${escapeHtml(t.id)}${od ? `<span class="badge-overdue">Overdue</span>` : ""}</div>
+          <div class="gtitle" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</div>
+          <div class="gwho">${escapeHtml(t.assignee)} · ${escapeHtml(t.priority)}</div></div>
+        <div class="gtrack" style="--weeks:${weeks}">
+          <div class="gbar gb-${STATUS_KEY[t.status]}${od ? " is-overdue" : ""}" role="img" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}"
+               style="left:${pct(s)}%;width:${Math.max(parseFloat(pct(e - s + 1)), 1.5)}%">${STATUS_GLYPH[t.status]} ${escapeHtml(t.status)}</div>
+        </div></li>`;
+    });
+  });
+
+  host.innerHTML = `
+    <div class="gantt-inner">
+      <div class="ghead"><div class="gspacer"></div>
+        <div class="gscale">${monthLabels}${weekLabels}<span class="gtodayflag" style="left:${todayLeft.toFixed(3)}%">Today</span></div></div>
+      <ul class="gbody">${rows}
+        <li class="gtoday-layer" aria-hidden="true"><span class="gtoday" style="left:${todayLeft.toFixed(3)}%"></span></li>
+      </ul>
+    </div>`;
+}
+
+/* ==========================================================================
+   RENDERING — board + everything derived from state
+   ========================================================================== */
+function renderView() {
+  const view = state.ui.view;
+  document.querySelectorAll(".tab").forEach(tab => {
+    const on = tab.dataset.view === view;
+    tab.setAttribute("aria-selected", String(on));
+    tab.tabIndex = on ? 0 : -1;
+  });
+  $("#panel-board").hidden = view !== "board";
+  $("#panel-gantt").hidden = view !== "gantt";
+}
+
+function renderBoard() {
+  const visible = applyFilters(state.tasks);
+  STATUSES.forEach(status => {
+    const col = visible.filter(t => t.status === status);
+    $(`[data-count="${status}"]`).textContent = col.length;
+    $(`[data-body="${status}"]`).innerHTML = col.length
+      ? col.map(renderCard).join("")
+      : `<p class="empty">No tasks</p>`;
+  });
+  renderSummary();
+  renderInsights();
+  renderGantt();
+  renderView();
+
+  // Restore keyboard focus after a re-render (set by action handlers).
+  if (state.ui.focusSel) {
+    const el = $(state.ui.focusSel);
+    state.ui.focusSel = null;
+    if (el) el.focus();
+  }
+}
+
+/* ==========================================================================
+   TOASTS — transient, non-blocking messages in an aria-live region
+   ========================================================================== */
+function showToast(message, type = "info") {
+  const el = document.createElement("div");
+  el.className = `toast ${type}`;
+  el.textContent = message;
+  $("#toasts").appendChild(el);
+  setTimeout(() => el.remove(), type === "warning" ? 6000 : 3800);
+}
+
+/* ==========================================================================
+   TASK ACTIONS — mutate state, then re-render from state
+   ========================================================================== */
+function addTask(data) {
+  const task = { id: formatTaskId(state.nextId++), ...data };
+  state.tasks.push(task);
+  renderBoard();
+  return task;
+}
+
+function moveTask(id, newStatus) {
+  const task = state.tasks.find(t => t.id === id);
+  if (!task || !STATUSES.includes(newStatus) || task.status === newStatus) return;
+  task.status = newStatus;
+  state.ui.moveOpenId = null;
+  renderBoard();
+  showToast(`${id} moved to ${newStatus}`, "success");
+}
+
+function deleteTask(id) {
+  state.tasks = state.tasks.filter(t => t.id !== id);
+  state.ui.deleteConfirmId = null;
+  state.ui.moveOpenId = null;
+  renderBoard();
+  showToast(`${id} deleted`);
+}
+
+/* ==========================================================================
+   FORMSUBMIT — email notification (best effort; never breaks the board)
+   ========================================================================== */
+async function notifyNewTask(task) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), FORMSUBMIT_TIMEOUT_MS);
+  try {
+    const res = await fetch(FORMSUBMIT_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        _subject: `[UOB IT PMO] New task ${task.id}: ${task.title}`,
+        _template: "table",
+        _captcha: "false",
+        "Task ID": task.id,
+        Title: task.title,
+        Description: task.description,
+        Project: task.project,
+        Category: task.category,
+        Assignee: task.assignee,
+        Priority: task.priority,
+        "Start Date": task.startDate,
+        "Due Date": task.dueDate,
+        Status: task.status,
+        "Submitted At": new Date().toISOString()
+      })
+    });
+    if (!res.ok) throw new Error(`FormSubmit failed: ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* ==========================================================================
+   FORM — population, validation, submit
+   ========================================================================== */
+const FIELD_IDS = {
+  title: "t-title", description: "t-desc", project: "t-project", category: "t-category",
+  assignee: "t-assignee", priority: "t-priority", startDate: "t-start", dueDate: "t-due", status: "t-status"
+};
+const ERR_IDS = {
+  title: "err-title", description: "err-desc", project: "err-project", category: "err-category",
+  assignee: "err-assignee", priority: "err-priority", startDate: "err-start", dueDate: "err-due", status: "err-status"
+};
+
+function fillOptions(select, values, selected) {
+  select.innerHTML = values.map(([value, label]) =>
+    `<option value="${escapeHtml(value)}"${value === selected ? " selected" : ""}>${escapeHtml(label)}</option>`
+  ).join("");
+}
+const same = list => list.map(v => [v, v]);
+
+function readForm() {
+  const v = key => $("#" + FIELD_IDS[key]).value;
+  return {
+    title: v("title").trim(), description: v("description").trim(),
+    project: v("project"), category: v("category"), assignee: v("assignee").trim(),
+    priority: v("priority"), startDate: v("startDate"), dueDate: v("dueDate"), status: v("status")
+  };
+}
+
+/** Returns an object of { field: message } — empty when valid. */
+function validateTask(d) {
+  const e = {};
+  if (!d.title) e.title = "Task title is required.";
+  else if (d.title.length > 80) e.title = "Title must be 80 characters or fewer.";
+  if (d.description.length > 500) e.description = "Description must be 500 characters or fewer.";
+  if (!PROJECTS.includes(d.project)) e.project = "Choose a project / workstream.";
+  if (!CATEGORIES.includes(d.category)) e.category = "Choose a category.";
+  if (!d.assignee) e.assignee = "Assignee is required.";
+  else if (d.assignee.length > 60) e.assignee = "Assignee must be 60 characters or fewer.";
+  if (!PRIORITIES.includes(d.priority)) e.priority = "Choose a priority.";
+  if (!d.dueDate || !ISO_DATE.test(d.dueDate)) e.dueDate = "Due date is required.";
+  else if (d.dueDate < todayStr()) e.dueDate = "Due date must not be in the past.";
+  if (d.startDate && !ISO_DATE.test(d.startDate)) e.startDate = "Enter a valid start date.";
+  else if (d.startDate && !e.dueDate && d.startDate > d.dueDate) e.startDate = "Start date must be on or before the due date.";
+  if (!STATUSES.includes(d.status)) e.status = "Choose a status.";
+  return e;
+}
+
+function showErrors(errors) {
+  Object.keys(FIELD_IDS).forEach(key => {
+    const field = $("#" + FIELD_IDS[key]);
+    const msg = errors[key] || "";
+    $("#" + ERR_IDS[key]).textContent = msg;
+    if (msg) field.setAttribute("aria-invalid", "true");
+    else field.removeAttribute("aria-invalid");
+  });
+  const first = Object.keys(errors)[0];
+  if (first) $("#" + FIELD_IDS[first]).focus();
+}
+
+function resetForm() {
+  $("#task-form").reset();
+  $("#t-priority").value = "Medium";
+  $("#t-status").value = "Backlog";
+  $("#hint-desc").textContent = "0 / 500";
+  showErrors({});
+}
+
+function setSending(sending) {
+  const btn = $("#submit-btn");
+  btn.disabled = sending;
+  btn.textContent = sending ? "Sending…" : "Add Task";
+}
+
+async function handleSubmit(event) {
+  event.preventDefault();
+  if ($("#submit-btn").disabled) return;
+
+  const data = readForm();
+  const errors = validateTask(data);
+  showErrors(errors);
+  if (Object.keys(errors).length) return;
+  data.startDate = data.startDate || todayStr();
+
+  setSending(true);
+  const task = addTask(data);            // optimistic: card shows immediately
+  let notified = false;
+  try {
+    await notifyNewTask(task);           // runs while the card is already on the board
+    notified = true;
+  } catch (err) {
+    console.warn("Task notification failed:", err);
+  }
+  setSending(false);
+  resetForm();
+  $("#add-dialog").close();
+  if (notified) showToast(`Task ${task.id} added — email notification sent`, "success");
+  else showToast("Card added locally — email notification failed", "warning");
+}
+
+/* ==========================================================================
+   EVENT WIRING — board clicks, drag & drop, filters, tabs, dialog
+   ========================================================================== */
+function handleBoardClick(event) {
+  const btn = event.target.closest("[data-action]");
+  if (!btn) return;
+  const card = btn.closest(".card");
+  const id = card.dataset.id;
+  const sel = `.card[data-id="${id}"]`;
+
+  switch (btn.dataset.action) {
+    case "move-toggle":
+      state.ui.moveOpenId = state.ui.moveOpenId === id ? null : id;
+      state.ui.deleteConfirmId = null;
+      state.ui.focusSel = state.ui.moveOpenId
+        ? `${sel} [data-action="move-to"]` : `${sel} [data-action="move-toggle"]`;
+      renderBoard();
+      break;
+    case "move-cancel":
+      state.ui.moveOpenId = null;
+      state.ui.focusSel = `${sel} [data-action="move-toggle"]`;
+      renderBoard();
+      break;
+    case "move-to":
+      state.ui.focusSel = `${sel} [data-action="move-toggle"]`;
+      moveTask(id, btn.dataset.status);
+      break;
+    case "delete-ask":
+      state.ui.deleteConfirmId = id;
+      state.ui.moveOpenId = null;
+      state.ui.focusSel = `${sel} [data-action="delete-no"]`;
+      renderBoard();
+      break;
+    case "delete-no":
+      state.ui.deleteConfirmId = null;
+      state.ui.focusSel = `${sel} [data-action="delete-ask"]`;
+      renderBoard();
+      break;
+    case "delete-yes":
+      deleteTask(id);
+      break;
+  }
+}
+
+function handleBoardKeydown(event) {
+  if (event.key !== "Escape") return;
+  if (state.ui.moveOpenId || state.ui.deleteConfirmId) {
+    const card = event.target.closest(".card");
+    state.ui.moveOpenId = null;
+    state.ui.deleteConfirmId = null;
+    if (card) state.ui.focusSel = `.card[data-id="${card.dataset.id}"] [data-action="move-toggle"]`;
+    renderBoard();
+  }
+}
+
+/* ---- Native HTML5 drag & drop ---- */
+function clearDropHighlights() {
+  document.querySelectorAll(".column.drop-target").forEach(c => c.classList.remove("drop-target"));
+}
+function setupDragAndDrop() {
+  const board = $("#board");
+
+  board.addEventListener("dragstart", e => {
+    const card = e.target.closest(".card");
+    if (!card) return;
+    e.dataTransfer.setData("text/plain", card.dataset.id);
+    e.dataTransfer.effectAllowed = "move";
+    setTimeout(() => card.classList.add("dragging"), 0);   // after the drag ghost is captured
+  });
+  board.addEventListener("dragend", e => {
+    const card = e.target.closest(".card");
+    if (card) card.classList.remove("dragging");
+    clearDropHighlights();
+  });
+  board.addEventListener("dragover", e => {
+    const col = e.target.closest(".column");
+    if (!col) return;
+    e.preventDefault();                       // required to allow a drop
+    e.dataTransfer.dropEffect = "move";
+    col.classList.add("drop-target");
+  });
+  board.addEventListener("dragleave", e => {
+    const col = e.target.closest(".column");
+    if (col && !col.contains(e.relatedTarget)) col.classList.remove("drop-target");
+  });
+  board.addEventListener("drop", e => {
+    const col = e.target.closest(".column");
+    if (!col) return;
+    e.preventDefault();
+    clearDropHighlights();
+    moveTask(e.dataTransfer.getData("text/plain"), col.dataset.status);
+  });
+}
+
+/* ---- Filters ---- */
+function setupFilters() {
+  fillOptions($("#f-project"), [["", "All projects"], ...same(PROJECTS)]);
+  fillOptions($("#f-priority"), [["", "All priorities"], ...same(PRIORITIES)]);
+
+  const sync = () => {
+    state.filters.project = $("#f-project").value;
+    state.filters.assignee = $("#f-assignee").value;
+    state.filters.priority = $("#f-priority").value;
+    renderBoard();
+  };
+  ["#f-project", "#f-priority"].forEach(s => $(s).addEventListener("change", sync));
+  $("#f-assignee").addEventListener("input", sync);
+  $("#f-clear").addEventListener("click", () => { $("#filter-form").reset(); sync(); });
+}
+
+/* ---- View tabs (arrow keys move between tabs) ---- */
+function setupTabs() {
+  const tabs = [...document.querySelectorAll(".tab")];
+  tabs.forEach((tab, i) => {
+    tab.addEventListener("click", () => { state.ui.view = tab.dataset.view; renderBoard(); });
+    tab.addEventListener("keydown", e => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      const next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+      state.ui.view = next.dataset.view;
+      state.ui.focusSel = `#${next.id}`;
+      renderBoard();
+    });
+  });
+}
+
+/* ---- Dialog + form ---- */
+function setupForm() {
+  fillOptions($("#t-project"), same(PROJECTS));
+  fillOptions($("#t-category"), same(CATEGORIES));
+  fillOptions($("#t-priority"), same(PRIORITIES), "Medium");
+  fillOptions($("#t-status"), same(STATUSES), "Backlog");
+  $("#t-due").min = todayStr();
+
+  const dialog = $("#add-dialog");
+  $("#open-add").addEventListener("click", () => {
+    $("#t-due").min = todayStr();
+    dialog.showModal();
+    $("#t-title").focus();
+  });
+  const close = () => { if (!$("#submit-btn").disabled) dialog.close(); };
+  $("#close-add").addEventListener("click", close);
+  $("#cancel-add").addEventListener("click", close);
+  dialog.addEventListener("cancel", e => { if ($("#submit-btn").disabled) e.preventDefault(); });
+
+  $("#t-desc").addEventListener("input", e => {
+    $("#hint-desc").textContent = `${e.target.value.length} / 500`;
+  });
+  $("#task-form").addEventListener("submit", handleSubmit);
+}
+
+/* ==========================================================================
+   INIT
+   ========================================================================== */
+function init() {
+  state.tasks = seedTasks();
+  setupFilters();
+  setupTabs();
+  setupForm();
+  setupDragAndDrop();
+  $("#board").addEventListener("click", handleBoardClick);
+  $("#board").addEventListener("keydown", handleBoardKeydown);
+  renderBoard();
+}
+init();
+</script>
+</body>
+</html>
